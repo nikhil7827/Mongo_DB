@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: mongodb
+    ports:
+      - "27017:27017"   # expose for local dev/tools; remove in prod
+    volumes:
+      - mongo_data:/data/db
+
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: mongo-express
+    depends_on:
+      - mongo
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongo
+      ME_CONFIG_OPTIONS_EDITORTHEME: "default"
+    ports:
+      - "8081:8081"     # web UI at http://localhost:8081
+
+  ingestor:
+    build: ./ingestor
+    container_name: ingestor
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      DB_NAME: iot_db
+      COLLECTION_NAME: temperature_ts
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    container_name: dash-app
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      DB_NAME: iot_db
+      COLLECTION_NAME: temperature_ts
+    depends_on:
+      - mongo
+    ports:
+      - "8050:8050"     # Dash at http://localhost:8050
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
